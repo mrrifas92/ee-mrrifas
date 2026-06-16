@@ -1,0 +1,88 @@
+/*
+var roi = ee.FeatureCollection("projects/ee-mrrifas/assets/SL_Boundary");
+//Map.setCenter(6.933, 79.866, 15);
+Map.centerObject(roi, 6.5);
+Map.addLayer(roi, {color:'red'}, 'Sri Lanka', true, 0.4);
+var geometry = roi.geometry();
+*/
+
+var roi = ee.FeatureCollection("FAO/GAUL/2015/level2")
+            .filter(ee.Filter.eq('ADM2_NAME', 'Batticaloa'));
+Map.centerObject(roi, 8);
+Map.addLayer(roi, {color:'red'},'Batticaloa', true, 0.3);
+var geometry = roi.geometry();
+
+/*
+var roi = ee.FeatureCollection("projects/ee-mrrifas/assets/SL_DS_Division_Boundary")
+            .filter(ee.Filter.eq('DSD_N', 'Kattankudy'));
+//Map.setCenter(81.72811992207907,7.680562252574159, 15);
+Map.centerObject(roi, 13);
+Map.addLayer(roi, {color:'red'}, 'KKY-DS-Div', true, 0.4);
+var geometry = roi.geometry();
+*/
+
+var metData = ee.ImageCollection("IDAHO_EPSCOR/TERRACLIMATE")
+                .filter(ee.Filter.date('1958-01-01','2024-12-01'));
+
+// You will need to specify pixel resolution as the scale parameter 
+// in the charting function
+// Use projection().nominalScale() to find the 
+// image resolution in meters
+var image = ee.Image(metData.first());
+print(image.projection().nominalScale());
+
+var maxTemp = metData.select('tmmx');
+
+// Function that applies the scaling factor to the each image 
+// Multiplying creates a new image that doesn't have the same properties
+// Use copyProperties() function to copy timestamp to new image
+var scaleImg = function(image) {
+  return image.multiply(0.1)
+    .copyProperties(image,['system:time_start']);
+};
+var tmaxScaled = maxTemp.map(scaleImg);
+//var tmaxScaledMean = tmaxScaled.mean();   it won't work well for time-series objective
+
+// Meta data to be included into Chart
+var locationName = 'Batticaloa, Sri Lanka';
+var dataSource = 'TerraClimate: Monthly Climate and Climatic Water Balance for Global Terrestrial Surfaces, University of Idaho';
+var latLon = '7.738°N, 81.696°E';
+
+// Create the chart directly from the collection
+var chart = ui.Chart.image.series({
+//imageCollection   : tmaxScaled.select(['tmmx']), 
+// Select the band you want >>> no need this due to already picked 'tmmx band'
+  imageCollection   : tmaxScaled,
+  region            : roi,
+  reducer           : ee.Reducer.mean(), // This reduces each individual image in the collection
+  scale             : 4638.312116386398 // Specify the spatial resolution of the data
+}).setOptions({
+//  'title'               : 'Observerd Maximum Temperature in Batticaloa District over the past 50 years',
+    'title'                 : 'Max Temperature(1958 - 2024): ' + locationName + '\n' +
+                              'Location: ' + latLon + ' | Source: ' + dataSource,
+    'hAxis'                 : {title: 'Consecutive years', format: 'YYYY-MMM'},
+    'vAxis'                 : {title: 'Degree Celsius (°C)', format:''},
+    'interpolateNulls'      : true,
+    'lineWidth'             : 1,
+    'pointSize'             : 2
+});
+  
+print(chart);
+
+/*
+var maxTempVis = {
+  min       : -30.0,
+  max       :  30.0,
+  palette   : ['1a3678', '2955bc', '5699ff', '8dbae9', 'acd1ff', 'caebff', 'e5f9ff',
+              'fdffb4', 'ffe6a2', 'ffc969', 'ffa12d', 'ff7c1f', 'ca531a', 'ff0000', 'ab0000']
+};
+
+function meanImg(data){
+    return data.reduce(ee.Reducer.mean())
+      .copyProperties(data,['system:time_start']);
+}
+
+var avgTmax = tmaxScaled.map(meanImg);
+print(avgTmax.size());
+Map.addLayer(avgTmax.first().clip(geometry), maxTempVis, 'maxTemp');
+*/
